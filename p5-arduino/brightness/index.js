@@ -21,12 +21,18 @@ function draw() {
   if (str.length > 0) {
     brightness = Number(str.trim());
   }
+  OnBtn = createButton("Click for LED On");
+  OnBtn.position(125, 125);
+  OnBtn.mouseClicked(port.write([255]));
+  OffBtn = createButton("Click for LED");
+  OffBtn.position(125, 300);
+  OffBtn.mouseClicked(port.write([0]));
 
   // Draw the UI — background gets bluer with brightness
-  background(0, 0, brightness);
-  fill(255);
-  text("Brightness: " + brightness, windowWidth / 2, windowHeight / 2 - 40);
-  text("Move the mouse left/right to change brightness", windowWidth / 2, windowHeight / 2 + 40);
+  // background(0, 0, brightness);
+  // fill(255);
+  // text("Brightness: " + brightness, windowWidth / 2, windowHeight / 2 - 40);
+  // text("Move the mouse left/right to change brightness", windowWidth / 2, windowHeight / 2 + 40);
 }
 
 function mouseMoved() {

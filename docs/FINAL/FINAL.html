@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Vivian's HCDE 439 Physical Computing Page!</title>
+
+    <link href="../style.css" rel="stylesheet" type="text/css" />
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>POCKET ARCADE</h1>
+        <p class="lede">Pocket Arcade is a quick game that helps people entertain themselves offline. It responds to a joystick by making an LCD character dodge bombs and collect bubbles. The game speed and brightness are adjustable with dials. There are distinct buzzer tones to indicate the character has hit a bubble, bomb, and when the game is over.</p>
+      </header>
+
+      <section>
+        <h2>Demo Video</h2>
+        <iframe width="560" height="315" src="https://www.youtube.com/embed/U1JmcHNKbTE?si=jNdE4qVm01WMd3VF" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      </section>
+
+
+      <section>
+        <h2>TECHNICAL IMPLEMENTATION</h2>
+      </section>
+
+      <section>
+        <h2>Bill of Materials</h2>
+        <p>LCD1602 module (Game display)
+            <br>10K Potentiometer (2) (Game speed control, Brightness control)
+            <br>UNO R3 board (Runs game logic)
+            <br>Joystick module (Up/down movement & start button)
+            <br>Passive Buzzer (Hit sound effect)
+            <br>9V Battery and Connector (portable power)
+            <br>220 ohm resistor (LCD backlight circuit)
+            Nail polish (visually differentiate potentiometers)
+            <br>Cardboard & Hot glue (prototype housing)
+        </p>
+      </section>
+
+      <section>
+        <h2>Schematic</h2>
+        <figure>
+          <img src="Final_schematic.JPG" alt="Photo of the schematic" />
+        </figure>
+        <figure>
+          <img src="Final_pin_chart.JPG" alt="Photo of the pin chart" />
+        </figure>
+      </section>
+
+      <section>
+        <h2>Circuit</h2>
+        <figure>
+          <img src="Final_circuit1.JPG" alt="Photo of the circuit" />
+          <img src="Final_circuit2.JPG" alt="Photo of the circuit" />
+          <img src="Final_circuit3.JPG" alt="Photo of the circuit" />
+          <img src="Final_circuit4.JPG" alt="Photo of the circuit" />
+          <img src="Final_circuit5.JPG" alt="Photo of the circuit" />
+      </section>
+
+      <section>
+        <h2>Arduino Code</h2>
+<pre><code>
+//creates access to built in library for LCD1602
+#include <LiquidCrystal.h>
+//creates access to strlen (count the length of a char array) and strchr (searches a char array) functions 
+#include <string.h>     
+//creates access to snprintf (creates text from mixed values and store in char array)     
+#include <stdio.h>           
+
+// creates the LCD object, arguments are the Arduino pins wired to the LCD's RS, E, D4, D5, D6, D7 pins (in that order).
+LiquidCrystal lcd(7, 8, 9, 10, 11, 12);
+
+//marked true if LCD screen is upsidedown to rotate everything 180 degrees (different iterations of housing had different orientation)
+const bool FLIP = true;      
+//names the pin attached to the joystick up/down with relevant name
+const int JOY_Y  = A0;       
+//names the pin attached to the joystick button with relevant name
+const int JOY_BUTTON = 2; 
+//names the pin attached to the buzzer with relevant name      
+const int BUZZER = 6;        
+//names the pin attached to the speed potentiometer with relevant name
+const int SPEED_POT = A1;       
+//specifies the number of columns on the LCD screen
+const int COLS = 16;   
+//specifies the column the player is in (always 3, leaving first 2 for bubble count up and bomb count down)      
+const int PLAYER_COL = 3;    
+//creates stick figure player character, on and off pixels of the 8 lines by 5 pixels are indicated by 1s and 0s respectively
+byte playerChar[8] = {B00100, B01110, B00100, B01110, B10101, B00100, B01010, B10001}; 
+//creates bubble character, on and off pixels of the 8 lines by 5 pixels are indicated by 1s and 0s respectively
+byte bubbleChar[8] = {B00000, B01110, B10001, B10001, B10001, B01110, B00000, B00000}; 
+//creates bomb character, on and off pixels of the 8 lines by 5 pixels are indicated by 1s and 0s respectively
+byte bombChar[8]   = {B00100, B00010, B01110, B11111, B11111, B11111, B01110, B00000}; 
+
+//defines an array of the characters necessary for the game
+const char FONT_CHARS[] = "ACEGHMOPRSTV0123456789";
+//defines the pixel art used for each letter/number
+const byte FONT[][8] = {
+  //pixel version of letter A
+  {B01110, B10001, B10001, B11111, B10001, B10001, B10001, 0},  
+  //pixel version of letter C
+  {B01110, B10001, B10000, B10000, B10000, B10001, B01110, 0},  
+  //pixel version of letter E
+  {B11111, B10000, B10000, B11110, B10000, B10000, B11111, 0},  
+  //pixel version of letter G
+  {B01110, B10001, B10000, B10111, B10001, B10001, B01111, 0},  
+  //pixel version of letter H
+  {B10001, B10001, B10001, B11111, B10001, B10001, B10001, 0}, 
+  //pixel version of letter M
+  {B10001, B11011, B10101, B10101, B10001, B10001, B10001, 0},  
+  //pixel version of letter O
+  {B01110, B10001, B10001, B10001, B10001, B10001, B01110, 0},  
+  //pixel version of letter P
+  {B11110, B10001, B10001, B11110, B10000, B10000, B10000, 0},  
+  //pixel version of letter R
+  {B11110, B10001, B10001, B11110, B10100, B10010, B10001, 0},  
+  //pixel version of letter S
+  {B01111, B10000, B10000, B01110, B00001, B00001, B11110, 0},  
+  //pixel version of letter T
+  {B11111, B00100, B00100, B00100, B00100, B00100, B00100, 0},  
+  //pixel version of letter V
+  {B10001, B10001, B10001, B10001, B10001, B01010, B00100, 0},  
+  //pixel version of number 0
+  {B01110, B10001, B10011, B10101, B11001, B10001, B01110, 0}, 
+  //pixel version of number 1
+  {B00100, B01100, B00100, B00100, B00100, B00100, B01110, 0},  
+  //pixel version of number 2
+  {B01110, B10001, B00001, B00010, B00100, B01000, B11111, 0},  
+  //pixel version of number 3
+  {B11110, B00001, B00001, B01110, B00001, B00001, B11110, 0},  
+  //pixel version of number 4
+  {B00010, B00110, B01010, B10010, B11111, B00010, B00010, 0},  
+  //pixel version of number 5
+  {B11111, B10000, B11110, B00001, B00001, B10001, B01110, 0},  
+  //pixel version of number 6
+  {B00110, B01000, B10000, B11110, B10001, B10001, B01110, 0},  
+  //pixel version of number 7
+  {B11111, B00001, B00010, B00100, B01000, B01000, B01000, 0},  
+  //pixel version of number 8
+  {B01110, B10001, B10001, B01110, B10001, B10001, B01110, 0},  
+  //pixel version of number 9
+  {B01110, B10001, B10001, B01111, B00001, B00010, B01100, 0},  
+};
+
+// ---------------------------------------------------------------------
+// Game state. Everything is stored in "viewer" coordinates: row 0 is the
+// row at the top as YOU see it, and column 0 is on your left.
+// Only moveTo() converts these to real screen positions.
+// ---------------------------------------------------------------------
+//defines the plafield with 2 rows and 16 (COLS) columns, inside the array: 0 = empty, 1 = bubble, 2 = bomb
+byte lane[2][COLS];          
+//defines which row the player is in, 0 for top, 1 for bottom
+int playerRow = 1;           
+//keeps track of lives left, starts at 3, decreases with each bomb hit until game over at 0
+int lives = 3;               
+//keeps track of bubbles caught during game
+int score = 0;               
+//keeps track of the time of the last game step in milliseconds
+unsigned long lastTick = 0;  
+//defines the wait time between game steps, a smaller time makes the game faster (more difficult)
+unsigned long tickMs = 450;  
+//defines the heads up display where lives left and score are displayed, holds digits currently loaded in slots 3, 4, and 5
+int hudCache[3] = {-1, -1, -1};  
+
+//returns true when joystick button is held down
+bool buttonPressed() {
+  //returns true when joystick is pressed (INPUT_PULLUP makes the pin read HIGH normally and LOW when pressed)
+  return digitalRead(JOY_BUTTON) == LOW;
+}
+
+//stabilizes what counts a a button press by pausing between press and release
+void waitForButton() {
+  //pauses program to wait for button release
+  while (buttonPressed()) delay(10);   
+  //delays 50 ms to ignore contact bounce
+  delay(50);                           
+  //pauses program to wait for button press
+  while (!buttonPressed()) delay(10); 
+  //pauses program to wait for button release
+  while (buttonPressed()) delay(10);  
+  //delays 50 ms to ignore contact bounce
+  delay(50);
+}
+
+//Reverses 5 pixels in one picture row (ie 10000 becomes 00001) to help with swapping orientation of screen
+byte reverse5(byte b) {
+  //defines new picture row to be created
+  byte r = 0;
+  //cycles through each pixel in position 0 through 4
+  for (int i = 0; i < 5; i++) {
+    //checks if the bit is 1 (pixel is lit), then sets mirrored position
+    if (b & (1 << i)) r |= (1 << (4 - i));
+  }
+  //returns reverse order byte
+  return r;
+}
+
+
+//copies a picture into one of the LCD's custom character slots
+void loadBitmap(int slot, const byte* src) {
+  //creates an array to hold the byte to be created
+  byte out[8];
+  //loops over the 8 rows of the picture
+  for (int i = 0; i < 8; i++) {
+    //picks which source row to read, backwards if FLIP is true and normally otherwise
+    byte row = src[FLIP ? 7 - i : i];
+    //reverses the rows if FLIP is true so the image will be properly mirrored
+    if (FLIP) row = reverse5(row);
+    //stores the completed row at position i 
+    out[i] = row;
+  }
+  //sends completed picture to LCD library to be stored in assigned slot
+  lcd.createChar(slot, out);
+}
+
+//moves the cursor to a given row column position
+void moveTo(int c, int r) {
+  //sets the cursor position taking into account if the screen is flipped or not
+  lcd.setCursor(FLIP ? (COLS - 1 - c) : c, FLIP ? (1 - r) : r);
+}
+
+//gets the index of a character in a font
+int fontIndex(char ch) {
+  //returns -1 if the provided character is not in the font
+  if (ch == '\0') return -1;
+  //searches for the index of the character within the font
+  const char* p = strchr(FONT_CHARS, ch);
+  //returns the index unless it isn't found
+  return p ? (int)(p - FONT_CHARS) : -1;
+}
+
+//creates centered text rotated to align with the upsidedown LCD screen
+void showText(const char* line0, const char* line1) {
+  //gets rid of last display on LCD screen
+  lcd.clear();
+  //puts two lines of text in an array so they can be looped over instead of rewritten 
+  const char* lines[2] = {line0, line1};
+  //holds which character is in each of the 8 custom character slots
+  char slotChar[8];                       
+  //keeps track of how many slots have been used
+  int used = 0;                          
+  //loops over the two rows of the LCD screen
+  for (int r = 0; r < 2; r++) {
+    //gets the length of the current line
+    int len = strlen(lines[r]);
+    //finds the center of the line
+    int start = (COLS - len) / 2;         
+    //loops over each character of the line
+    for (int i = 0; i < len; i++) {
+      //grabs the current character
+      char ch = lines[r][i];
+      //finds the index of the character in the font table
+      int fi = fontIndex(ch);
+      //if character can't be found in font, leave blank
+      if (fi < 0) continue;               
+      // starts with no slot for this letter
+      int slot = -1;
+      //goes through the used slots
+      for (int s = 0; s < used; s++) {
+         //searches if a slot already holds this letter
+        if (slotChar[s] == ch) { slot = s; break; }
+      }
+      // otherwise load it into the next free slot
+      if (slot < 0) {
+        //leave blank if all 8 slots are full
+        if (used >= 8) continue;   
+        //claim next free slot for this character       
+        slot = used;
+        //records character in this slot
+        slotChar[used++] = ch;
+        //uploads characters bitmap to the LCD character slot
+        loadBitmap(slot, FONT[fi]);
+      }
+      //positions the LCD cursor at the correct column and row 
+      moveTo(start + i, r);
+      //draws character at cursor location
+      lcd.write((uint8_t)slot);
+    }
+  }
+}
+
+//function for alternating between screen A and screen B
+void waitAlternating(const char* a0, const char* a1, const char* b0, const char* b1) {
+  // wait for release first
+  while (buttonPressed()) delay(10);  
+  //delay 50 ms for bounce 
+  delay(50);
+  //check which screen to show
+  bool showA = true;
+  //draws screen A
+  showText(a0, a1);
+  //records time as starting point for 2 second timer
+  unsigned long last = millis();
+  //keeps alternating until button is pressed
+  while (!buttonPressed()) {
+    //calculates if it is time to swap screens
+    if (millis() - last >= 2000) {     
+      //restarts the timer for next 2 second interval
+      last = millis();
+      //swaps if screen A is shown or not
+      showA = !showA;
+      //shows screen A if it is screen A's turn
+      if (showA) showText(a0, a1);
+      //shows screen B if it is not screen A's turn
+      else showText(b0, b1);
+    }
+    //waits 10 ms so program isn't getting constant info from the button
+    delay(10);
+  }
+  //wait for release
+  while (buttonPressed()) delay(10);  
+  //delay 50 ms for bounce 
+  delay(50);
+}
+
+//draws the heads up display with lives and score (tens and ones place)
+void drawHud() {
+  //cap at 99 so it fits two digits
+  int s = min(score, 99);             
+  //builds numbers to be displayed, lives min is 0, tens place calculated from score, ones place calculated from score
+  int vals[3] = {max(lives, 0), s / 10, s % 10};
+  //loops over the three display values
+  for (int i = 0; i < 3; i++) {
+    //compares to last value drawn
+    if (vals[i] != hudCache[i]) {
+      //uploads a new digit to slot 3,4, or 5 and adjusts for Flip
+      loadBitmap(3 + i, FONT[fontIndex('0' + vals[i])]);
+      //remembers what just got loaded
+      hudCache[i] = vals[i];
+    }
+  }
+  //writes lives (top left)
+  moveTo(0, 0); lcd.write((uint8_t)3);   
+  //writes blank next to lives
+  moveTo(1, 0); lcd.print(' ');         
+  //writes scores tens digit (bottom left)
+  moveTo(0, 1); lcd.write((uint8_t)4);   
+  //writes scores ones digit 
+  moveTo(1, 1); lcd.write((uint8_t)5);  
+}
+
+//draws play screen (hud and playfield)
+void draw() {
+  //draws heads up display
+  drawHud();
+  // draws playfield first cycling through rows
+  for (int r = 0; r < 2; r++) {
+    //then cycling through columns
+    for (int c = 2; c < COLS; c++) {
+      //moves to indicated column/row position
+      moveTo(c, r);
+      //draws player if in player position
+      if (c == PLAYER_COL && r == playerRow) lcd.write((uint8_t)0);  
+      //draws bubble if array indicates space is a bubble (1)
+      else if (lane[r][c] == 1) lcd.write((uint8_t)1);               
+      //draws bomb if array indicates space is a bomb (2)
+      else if (lane[r][c] == 2) lcd.write((uint8_t)2);     
+      //leaves space empty if not indicated as any character or picture        
+      else lcd.print(' ');                                         
+    }
+  }
+}
+
+//resets values for a fresh game
+void startGame() {
+  //cycles through the rows
+  for (int r = 0; r < 2; r++)
+     // empties the playfield
+    for (int c = 0; c < COLS; c++) lane[r][c] = 0;   
+  //resets player beginning position
+  playerRow = 1;
+  //resets number of lives
+  lives = 3;
+  //resets score
+  score = 0;
+  //resets gamespeed
+  tickMs = 450;
+  //clears text screen
+  lcd.clear(); 
+  //sets custom character 0 back to player character                    
+  loadBitmap(0, playerChar);  
+  //sets custom character 1 back to bubble       
+  loadBitmap(1, bubbleChar);  
+  //sets custom character 1 back to bomb            
+  loadBitmap(2, bombChar);
+  //force hud digit display to reload
+  for (int i = 0; i < 3; i++) hudCache[i] = -1;  
+  //draws updated fresh game
+  draw();
+  //takes current time to start timer from
+  lastTick = millis();
+}
+
+//reads joystick as player moves between rows (called constantly to maintain player control)
+void readJoystick() {
+  //holds value from physical joystick, 0-1023, about 512 when centered 
+  int y = analogRead(JOY_Y);  
+  //hold where player is      
+  int newRow = playerRow;  
+  //sends them to the top row if they push up    
+  if (y < 300) newRow = 0;       
+  //sends them to the bottom row if they push down   
+  else if (y > 700) newRow = 1;   
+  //has the playerRow changed?  
+  if (newRow != playerRow) {
+    //adjust player row to the new row
+    playerRow = newRow;
+    //draw game based on players position
+    draw();
+  }
+}
+
+//one step 'tick' in the game, maybe spawn an item, and check if player hit something
+void tick() {
+  //cycles through rows
+  for (int r = 0; r < 2; r++) {
+    // scroll everything toward the player
+    for (int c = 3; c < COLS - 1; c++) lane[r][c] = lane[r][c + 1];
+    // the new far-end cell starts empty
+    lane[r][COLS - 1] = 0;          
+  }
+
+  // maybe spawn a new item at the far end, 55% chance each step
+  if (random(100) < 55) { 
+    //randomly choose either top row or bottom row                          
+    int r = random(2);  
+    // 35% bomb, 65% bubble                           
+    lane[r][COLS - 1] = (random(100) < 35) ? 2 : 1; 
+  }
+
+  //hold player position to check for collisions
+  byte hit = lane[playerRow][PLAYER_COL];
+  //check if hit a bubble
+  if (hit == 1) {     
+    //add one to bubble score                              
+    score++;
+    //play a short high beep
+    tone(BUZZER, 1200, 60);                         
+    //resets space in bomb/bubble tracking array
+    lane[playerRow][PLAYER_COL] = 0;
+    //check if hit a bomb
+  } else if (hit == 2) {                          
+    //subtract one life
+    lives--;
+    //play a low long buzz
+    tone(BUZZER, 200, 250);                         
+    //resets space in bomb/bubble tracking array
+    lane[playerRow][PLAYER_COL] = 0;
+  }
+}
+
+//shows game over end screen
+void gameOver() {
+  // plays two falling tones = "sad" sound when game over
+  //first tone
+  tone(BUZZER, 400, 150);      
+  //wait     
+  delay(200);
+  //second tone
+  tone(BUZZER, 250, 300);
+  //display game over text
+  showText("GAME OVER", "");
+  //hold for player to read
+  delay(1500);
+  //gets the player score
+  char num[8];
+  //turns the score into text
+  snprintf(num, sizeof(num), "%d", score);          
+  //alternates between score and press start screens
+  waitAlternating("SCORE", num, "PRESS", "START");
+}
+
+//runs once when the Arduino powers on or resets
+void setup() {
+  // button reads LOW when pressed
+  pinMode(JOY_BUTTON, INPUT_PULLUP);   
+  //sets buzzer pin as output
+  pinMode(BUZZER, OUTPUT);
+  //defines lcd with 16 columns and 2 rows
+  lcd.begin(16, 2);               
+  //shows intro screen 
+  showText("CATCH", "PRESS START"); 
+  //waits for player to start game with button press
+  waitForButton();
+  //starts game function
+  startGame();
+}
+
+//runs over and over forever after setup()
+void loop() {
+  // check controls on every pass
+  readJoystick();                   
+  // knob sets the base speed (turn right = faster)
+  int base = map(analogRead(SPEED_POT), 0, 1023, 700, 150);
+  // never faster than 100 ms
+  tickMs = max(100, base - score * 3);              
+  //only run a game step when enough time has passed, avoids delay() so the joystick keeps responding between steps
+  if (millis() - lastTick >= tickMs) {
+    //holds when game last advanced
+    lastTick = millis();
+    //update the game state
+    tick();                         
+    //draw the updated game state
+    draw();                         
+    //check if player is out of lives
+    if (lives <= 0) {               
+      //end game if they are out of lives
+      gameOver();
+      //restart game function
+      startGame();
+    }
+  }
+}
+    </code></pre>
+      </section>
+    </main>
+  </body>
+</html>

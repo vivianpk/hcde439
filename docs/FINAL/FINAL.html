@@ -514,6 +514,23 @@ void loop() {
 }
     </code></pre>
       </section>
+      <section>
+        <h2>Technical Write-up</h2>
+        <p>
+          Input, Joystick button: Used INPUT_PULLUP so it reads as LOW when pressed and HIGH when not pressed.
+          <br>Input, Joystick up/down: Translate the 0 - 1023 analog value to a row position, with a dead zone in the middle. The dead zone is 300 - 700 so a jittery joystick won't affect gameplay.
+          <br>Input, Speed potentiometer: Translate the 0 - 1023 analog value to a speed in milliseconds. The minimum speed is capped at 100 ms.
+          <br>Input, Brightness potentiometer: Translate the 0 - 1023 analog value to a brightness value of 0 - 255. (Function contained in LCD module)
+          <br>Output, Buzzer: Uses digital pin to generate a tone at a given frequency for a given duration. 
+          <br>Output, LCD: Uses LiquidCrystal library to display text and custom characters. Custom characters are created by defining a 5x8 pixel bitmap for each character.
+          <br>Technical descriptions of code function are found in code comments.
+        </p>
+      </section>
+      <section>
+        <h2>Process</h2>
+        <p>I started with researching how to use the LCD screen included in the kit. I found a library for displaying text and characters and learned about the 8 custom character slots. This element required the most research and troubleshooting because it wasn't directly covered in class. Some of the earliest issues were easy to troubleshoot like when I made a mistake in my wiring that made the joystick adjust the speed and the potentiometer adjust the player row. The first coding challenge I faced was that in my earliest iteration I was using 'coins' (filled in circles) and 'bombs'. When I tested the game with users, they said it was difficult to tell the two symbols apart. With this feedback, I changed the 'coins' to 'bubbles' (hollow circles). I also created to versions of housing for this game. The first was larger, but allowed the LCD screen to display it it's standard orientation with the joystick underneath it. I wanted to consolodate the game to a smaller housing. To get the components closer together and in the correct relationship with eachother I had to flip the orientation of the LCD screen in my code. This required adding new functionalities to my code as well as redefining the font to exist within the 8 custom character slots, since the standard LCD text would otherwise be upside down. Unfortunately, I found that the housing was a bit too compact and some of the wires were smushed at their joints, causing the screen to flicker. I plan to replace these wires with ones without joints so the game can return to it's full functionality.
+        </p>
+      </section>
     </main>
   </body>
 </html>
